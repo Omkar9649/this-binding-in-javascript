@@ -1,10 +1,12 @@
 /**
  * Loyalty points service.
  *
- * Using `this` inside an arrow function method broke awarding points:
- * arrow functions do not get their own `this` — they inherit the surrounding
- * (lexical) scope. In an ES module that is `undefined`, so points math failed.
- * A regular function expression binds `this` to loyaltyService when called as a method.
+ * Business impact: awarding points depends on this.pointsPerRupee, this.bonusThreshold,
+ * and this.bonusMultiplier. If those reads fail, customers get wrong or no points.
+ *
+ * Arrow functions do not get their own `this` — they use lexical (surrounding) scope.
+ * As an object method that means this is undefined in an ES module, so awarding breaks.
+ * Use a regular function expression when the method must rely on this.
  */
 export const loyaltyService = {
   storeName: "ANL Loyalty",
@@ -14,11 +16,9 @@ export const loyaltyService = {
   ordersAwarded: 0,
 
   /**
-   * BROKEN — arrow function as object method
-   * `this` is the surrounding module scope (undefined in ESM), NOT loyaltyService.
-   * So `this.pointsPerRupee` / `this.storeName` are undefined → awarding fails.
-   *
-   * Uncomment this and comment out the regular function below to reproduce the bug.
+   * BROKEN — do not use this pattern when the method needs object state via this.
+   * Arrow function: this comes from surrounding scope (undefined in ESM), not loyaltyService.
+   * this.pointsPerRupee / this.bonusThreshold fail → loyalty awarding breaks.
    */
   // awardPoints: (amount) => {
   //   const rupees = Number(amount);
@@ -31,21 +31,18 @@ export const loyaltyService = {
   //   this.ordersAwarded += 1;
   //
   //   return {
-  //     ok: false,
-  //     style: "arrow",
   //     storeName: this.storeName,
   //     pointsPerRupee: this.pointsPerRupee,
   //     amount: rupees,
   //     points,
   //     ordersAwarded: this.ordersAwarded,
-  //     bug: "Arrow function took lexical this (module scope), not loyaltyService",
   //   };
   // },
 
   /**
-   * FIXED — regular function expression
-   * Called as loyaltyService.awardPoints(...), so `this` === loyaltyService.
-   * Loyalty points awarding works correctly.
+   * WORKING — regular function expression.
+   * Called as loyaltyService.awardPoints(...), so this === loyaltyService.
+   * Points rates and bonus rules resolve correctly.
    */
   awardPoints: function (amount) {
     const rupees = Number(amount);
@@ -60,8 +57,6 @@ export const loyaltyService = {
     this.ordersAwarded += 1;
 
     return {
-      ok: true,
-      style: "regular",
       storeName: this.storeName,
       pointsPerRupee: this.pointsPerRupee,
       bonusThreshold: this.bonusThreshold,
@@ -70,44 +65,6 @@ export const loyaltyService = {
       bonusApplied,
       points: Math.round(points),
       ordersAwarded: this.ordersAwarded,
-      note: "Regular function: this is loyaltyService when called as a method",
     };
-  },
-
-  /**
-   * Same broken arrow pattern, kept runnable for comparison.
-   * Shows what happens when this is wrong inside an arrow function.
-   */
-  awardPointsBrokenArrow: (amount) => {
-    try {
-      const rupees = Number(amount);
-      // these reads fail / are undefined because this !== loyaltyService
-      let points = rupees * this.pointsPerRupee;
-
-      if (rupees >= this.bonusThreshold) {
-        points = points * this.bonusMultiplier;
-      }
-
-      this.ordersAwarded += 1;
-
-      return {
-        ok: false,
-        style: "arrow",
-        storeName: this.storeName,
-        pointsPerRupee: this.pointsPerRupee,
-        amount: rupees,
-        points,
-        thisIs: this === undefined ? "undefined (module lexical this)" : typeof this,
-        bug: "Arrow function does not bind this to loyaltyService",
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        style: "arrow",
-        thisIs: typeof this === "undefined" ? "undefined (module lexical this)" : typeof this,
-        error: err.message,
-        bug: "Arrow function took surrounding scope this — loyalty awarding crashed / returned NaN",
-      };
-    }
   },
 };

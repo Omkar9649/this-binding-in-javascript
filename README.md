@@ -1,25 +1,21 @@
 # `this` Binding: Arrow vs Regular Function
 
-Express project showing how a crucial loyalty feature breaks when **`this` is used inside an arrow function method** instead of a **regular function expression**.
+Express project showing how loyalty points awarding breaks when **`this` is used inside an arrow function**, and works with a **regular function expression**.
 
-Arrow functions do not get their own `this` — they inherit the surrounding (lexical) scope. On the service object that meant `this.pointsPerRupee` was wrong/`undefined`, so points awarding failed. A regular function expression restores `this` to `loyaltyService`.
+Arrow functions inherit lexical `this` (surrounding scope). On a service object that means `this.pointsPerRupee` is wrong/`undefined`, so a business-critical feature fails. A regular function binds `this` to `loyaltyService` when called as a method.
 
-| Style | `this` when called as `loyaltyService.method()` | Result |
-|--------|--------------------------------------------------|--------|
-| **Arrow** `() => {}` | Surrounding scope (`undefined` in ESM) | Points / store config missing → feature breaks |
+| Style | `this` when called as `loyaltyService.awardPoints()` | Result |
+|--------|------------------------------------------------------|--------|
+| **Arrow** `() => {}` | Surrounding scope (`undefined` in ESM) | Awarding breaks |
 | **Regular** `function () {}` | `loyaltyService` | Points calculate correctly |
 
-## What the API does
+## API
 
 Award loyalty points from an order `amount`:
 
-- `pointsPerRupee` — e.g. `2`
-- `bonusThreshold` — e.g. `1000` (bonus if amount ≥ this)
-- `bonusMultiplier` — e.g. `1.5`
-
-Stack: Express.
-
-## Run
+- `pointsPerRupee` — `2`
+- `bonusThreshold` — `1000` (bonus if amount ≥ this)
+- `bonusMultiplier` — `1.5`
 
 ```bash
 npm install
@@ -28,9 +24,9 @@ npm start
 
 Server: `http://localhost:3002`
 
-## Try it in Postman
+### `POST /api/loyalty/award`
 
-Body for all three (same as `examples/award-body.json`):
+Body (`examples/award-body.json`):
 
 ```json
 {
@@ -38,50 +34,27 @@ Body for all three (same as `examples/award-body.json`):
 }
 ```
 
-Headers: `Content-Type` = `application/json`
+Expected: base `1500 * 2 = 3000`, bonus → **4500** points.
 
----
+## Where the lesson is
 
-### 1. Broken — arrow function
+`src/services/loyaltyService.js` — only one method name `awardPoints`:
 
-`POST http://localhost:3002/api/loyalty/award-broken`
-
-`this` is wrong (`undefined` / missing `pointsPerRupee`), so awarding fails.
-
----
-
-### 2. Fixed — regular function
-
-`POST http://localhost:3002/api/loyalty/award`
-
-Expected for `amount: 1500`:
-
-- base points: `1500 * 2 = 3000`
-- bonus applies (≥ 1000) → `3000 * 1.5 = 4500`
-- `storeName`: `"ANL Loyalty"`
-
----
-
-### 3. Compare both
-
-`POST http://localhost:3002/api/loyalty/compare`
-
-Same amount through arrow vs regular — side-by-side JSON.
-
-## Where it is in code
-
-Open `src/services/loyaltyService.js`:
-
-1. **Commented** arrow `awardPoints` — the broken version (uncomment to reproduce)
-2. **Active** regular `awardPoints` — the fix
-3. **`awardPointsBrokenArrow`** — available so `/award-broken` and `/compare` show the failure
+1. **Commented** arrow version — uses `this` incorrectly (lexical scope)
+2. **Active** regular function — uses `this` correctly for business rules
 
 ```js
-// Arrow — this is NOT loyaltyService
+// Broken — this is NOT loyaltyService
 // awardPoints: (amount) => { ... this.pointsPerRupee ... }
 
-// Regular — this IS loyaltyService when called as a method
+// Working — this IS loyaltyService
 awardPoints: function (amount) { ... this.pointsPerRupee ... }
+```
+
+Controller only calls:
+
+```js
+const result = loyaltyService.awardPoints(amount);
 ```
 
 ## Structure
@@ -90,9 +63,9 @@ awardPoints: function (amount) { ... this.pointsPerRupee ... }
 src/
   app.js
   server.js
-  routes/                 # /api/loyalty/...
-  controllers/
-  services/loyaltyService.js   # arrow vs regular this binding
+  routes/
+  controllers/loyaltyController.js
+  services/loyaltyService.js
   middleware/
   utils/
 examples/
